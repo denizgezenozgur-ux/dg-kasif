@@ -3,18 +3,6 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  // ---------- Turkish names for common places ----------
-  const ALIAS = {
-    'Istanbul': 'İstanbul', 'Izmir': 'İzmir', 'Izmit': 'İzmit', 'Iskenderun': 'İskenderun', 'Ambarli': 'Ambarlı', 'Haydarpasa': 'Haydarpaşa', 'Aliaga': 'Aliağa', 'Bandirma': 'Bandırma', 'Tekirdag': 'Tekirdağ', 'Yarimca': 'Yarımca', 'Marmara Ereglisi': 'Marmara Ereğlisi', 'Mardas': 'Mardaş', 'Avcilar': 'Avcılar', 'Bayrampasa': 'Bayrampaşa', 'Canakkale': 'Çanakkale', 'Mugla': 'Muğla', 'Eskisehir': 'Eskişehir', 'Diyarbakir': 'Diyarbakır', 'Sanliurfa': 'Şanlıurfa', 'Gaziantep': 'Gaziantep', 'Kahramanmaras': 'Kahramanmaraş', 'Usak': 'Uşak', 'Corlu': 'Çorlu', 'Corum': 'Çorum', 'Kirikkale': 'Kırıkkale', 'Agri': 'Ağrı', 'Mus': 'Muş', 'Bitlis': 'Bitlis', 'Elazig': 'Elazığ', 'Nigde': 'Niğde', 'Nevsehir': 'Nevşehir', 'Kirsehir': 'Kırşehir', 'Kutahya': 'Kütahya', 'Tokat': 'Tokat', 'Duzce': 'Düzce', 'Karabuk': 'Karabük', 'Kusadasi': 'Kuşadası', 'Cesme': 'Çeşme',
-    'Çesme': 'Çeşme', 'Ayvalik': 'Ayvalık', 'Gocek': 'Göcek', 'Gokceada': 'Gökçeada', 'Eregli': 'Ereğli', 'Bogazagzi': 'Boğazağzı', 'Akçapinar': 'Akçapınar', 'Pasaköy': 'Paşaköy', 'Besiktas': 'Beşiktaş', 'Yumurtalik': 'Yumurtalık', 'Ayancik': 'Ayancık', 'Çamalti': 'Çamaltı', 'Darica': 'Darıca', 'Gelibolu': 'Gelibolu', 'Karasu': 'Karasu', 'Tasucu': 'Taşucu', 'Tirebolu': 'Tirebolu', 'Ünye': 'Ünye', 'Hopa': 'Hopa', 'Kusadasi': 'Kuşadası', 'Marmaris': 'Marmaris', 'Kas': 'Kaş', 'Kemer': 'Kemer', 'Didim': 'Didim', 'Bartin': 'Bartın', 'Inebolu': 'İnebolu', 'Iskenderun': 'İskenderun', 'Izmit': 'İzmit', 'Mudanya': 'Mudanya', 'Karabiga': 'Karabiga', 'Lapseki': 'Lapseki', 'Tuzla': 'Tuzla', 'Pendik': 'Pendik', 'Kartal': 'Kartal', 'Silivri': 'Silivri', 'Sariyer': 'Sarıyer', 'Üsküdar': 'Üsküdar', 'Kadiköy': 'Kadıköy', 'Haydarpasa': 'Haydarpaşa', 'Derince': 'Derince', 'Diliskelesi': 'Dilovası', 'Hereke': 'Hereke', 'Karamürsel': 'Karamürsel', 'Gölcük': 'Gölcük', 'Yalova': 'Yalova', 'Bozburun': 'Bozburun', 'Burhaniye': 'Burhaniye',
-    'Piraeus': 'Pire', 'Athens': 'Atina', 'Thessaloniki': 'Selanik', 'Heraklion': 'Kandiye', 'Iraklion': 'Kandiye', 'Rhodes': 'Rodos', 'Chania': 'Hanya', 'Alexandria': 'İskenderiye', 'Cairo': 'Kahire', 'Port Said': 'Port Said', 'Batumi': 'Batum', 'Tbilisi': 'Tiflis', 'Poti': 'Poti', 'Constanta': 'Köstence', 'Constanța': 'Köstence', 'Varna': 'Varna', 'Burgas': 'Burgaz', 'Odesa': 'Odessa', 'Sevastopol': 'Sivastopol', 'Kerch': 'Kerç', 'Venice': 'Venedik', 'Venezia': 'Venedik', 'Genoa': 'Cenova', 'Genova': 'Cenova', 'Naples': 'Napoli', 'Napoli': 'Napoli', 'Rome': 'Roma', 'Marseille': 'Marsilya', 'Barcelona': 'Barselona', 'Lisbon': 'Lizbon', 'London': 'Londra', 'Vienna': 'Viyana', 'Moscow': 'Moskova', 'Haifa': 'Hayfa', 'Beirut': 'Beyrut', 'Tripoli': 'Trablus', 'Tunis': 'Tunus', 'Algiers': 'Cezayir', 'Jeddah': 'Cidde', 'Larnaca': 'Larnaka', 'Limassol': 'Limasol', 'Famagusta': 'Gazimağusa', 'Kyrenia': 'Girne', 'Nicosia': 'Lefkoşa', 'Antwerp': 'Anvers', 'Antwerpen': 'Anvers', 'Belgrade': 'Belgrad', 'Bucharest': 'Bükreş', 'Sofia': 'Sofya', 'Warsaw': 'Varşova', 'Prague': 'Prag', 'Brussels': 'Brüksel', 'Copenhagen': 'Kopenhag', 'Stockholm': 'Stokholm', 'Munich': 'Münih', 'Cologne': 'Köln', 'Geneva': 'Cenevre', 'Milan': 'Milano', 'Florence': 'Floransa', 'Seville': 'Sevilla', 'Mecca': 'Mekke', 'Medina': 'Medine', 'Jerusalem': 'Kudüs', 'Damascus': 'Şam', 'Baghdad': 'Bağdat', 'Tehran': 'Tahran', 'Baku': 'Bakü', 'Yerevan': 'Erivan', 'Kyiv': 'Kiev', 'Novorossiysk': 'Novorossiysk', 'Dubrovnik': 'Dubrovnik', 'Valletta': 'Valetta', 'Trieste': 'Trieste', 'Durres': 'Draç', 'Tangier': 'Tanca', 'Casablanca': 'Kazablanka', 'Hamburg': 'Hamburg', 'Rotterdam': 'Rotterdam', 'Shanghai': 'Şanghay', 'Singapore': 'Singapur', 'Tokyo': 'Tokyo', 'New York City': 'New York',
-  };
-  const tr = n => ALIAS[n] || n;
-  // Turkish coastal ports missing from the port list
-  const EXTRA_PORTS = [
-    ['Çeşme', 'TR', 26.303, 38.326, 'TRCES'], ['Sinop', 'TR', 35.152, 42.021, 'TRSIC'], ['Kuşadası', 'TR', 27.257, 37.862, 'TRKUS'], ['Bodrum', 'TR', 27.425, 37.033, 'TRBXN'], ['Marmaris', 'TR', 28.274, 36.849, 'TRMRM'], ['Çanakkale', 'TR', 26.402, 40.152, 'TRCKZ'], ['Rize', 'TR', 40.523, 41.029, 'TRRIZ'], ['Hopa', 'TR', 41.425, 41.405, 'TRHOP'], ['Zonguldak', 'TR', 31.790, 41.460, 'TRZON'], ['Taşucu', 'TR', 33.885, 36.318, 'TRTAS'], ['Alanya', 'TR', 31.992, 36.539, 'TRALA'], ['Fethiye', 'TR', 29.104, 36.622, 'TRFET'], ['Dikili', 'TR', 26.889, 39.071, 'TRDIK'], ['Güllük', 'TR', 27.600, 37.240, 'TRGUL'], ['Karadeniz Ereğli', 'TR', 31.418, 41.284, 'TRERE'], ['Giresun', 'TR', 38.392, 40.919, 'TRGIR'], ['Ordu', 'TR', 37.880, 40.985, 'TRORD'], ['Bozcaada', 'TR', 26.070, 39.835, 'TRBOZ'], ['Gökçeada', 'TR', 25.832, 40.199, 'TRGKD'], ['Antalya', 'TR', 30.611, 36.837, 'TRAYT'], ['Mersin', 'TR', 34.640, 36.792, 'TRMER'], ['Trabzon', 'TR', 39.742, 41.006, 'TRTZX'], ['Samsun', 'TR', 36.343, 41.297, 'TRSSX'], ['Karaköy (Galataport)', 'TR', 28.981, 41.025, 'TRIST'],
-  ];
-
   const norm = s => (s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
   // ---------- state ----------
@@ -34,8 +22,8 @@
   let editIdx = -1;
   let film = 'route';
   const assets = { features: [], byA2: new Map(), flags: {} };
-  let geo = { land: null, sea: null };
-  let places = [];
+  let worker = null, workerReady = false;
+  const pendingLegs = new Set();
   let scene = null, pscene = null, photoImg = null;
   let t = 0, playing = true, last = 0;
   const legCache = new Map();
@@ -71,8 +59,25 @@
     const buf = new Uint8Array(got); let o = 0; for (const c of chunks) { buf.set(c, o); o += c.length; }
     return JSON.parse(new TextDecoder().decode(buf));
   }
+  function startWorker() {
+    worker = new Worker('worker.js');
+    worker.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'ready') { workerReady = true; $('q').disabled = false; renderEditor(); if ($('q').value.trim().length >= 2) search(); }
+      else if (m.type === 'error') { $('calc').textContent = 'Liman listesi yüklenemedi. Sayfayı yenileyin.'; }
+      else if (m.type === 'search') { if (m.seq === searchSeq) showResults(m.results); }
+      else if (m.type === 'leg') {
+        pendingLegs.delete(m.key);
+        if (!m.failed) legCache.set(m.key, { mode: m.mode, path: m.path, nm: m.nm });
+        else legCache.set(m.key, { mode: m.mode, ...draftLeg(m.key) });
+        clearTimeout(legTimer); legTimer = setTimeout(() => { rebuild(); renderEditor(); }, 60);
+      }
+    };
+  }
+  let legTimer = 0;
   async function boot() {
     try {
+      startWorker();
       const fontsP = Promise.all(["700 40px 'Barlow Condensed'", "600 20px 'Barlow Condensed'", "400 14px Inter", "600 14px Inter", "500 12px 'IBM Plex Mono'", "600 30px Caveat"].map(f => document.fonts.load(f).catch(() => { })));
       const world = await fetchJSON('data/world.json', 'Dünya haritası');
       const feats = topojson.feature(world, world.objects.countries).features;
@@ -81,17 +86,10 @@
         f.a2 = a2; f.b = { lon0: b[0][0], lon1: b[1][0], lat0: b[0][1], lat1: b[1][1], wide: b[0][0] > b[1][0] };
         assets.features.push(f); if (a2 && !assets.byA2.has(a2)) assets.byA2.set(a2, f);
       }
-      geo.land = KCore.landFromFeatures(feats);
       try {
         const w110 = await fetchJSON('data/world110.json', 'Dünya haritası');
         assets.lite = topojson.feature(w110, w110.objects.countries).features.map(f => { const b = d3.geoBounds(f); f.a2 = f.properties.a2; f.b = { lon0: b[0][0], lon1: b[1][0], lat0: b[0][1], lat1: b[1][1], wide: b[0][0] > b[1][0] }; return f; });
       } catch (e) { assets.lite = null; }
-      const net = await fetchJSON('data/sea.json', 'Deniz yolları');
-      geo.sea = KSea.build(net);
-      const P = await fetchJSON('data/places.json', 'Limanlar ve havalimanları');
-      places = P.map(r => ({ type: r[0], name: r[1], a2: r[2], lon: r[3], lat: r[4], code: r[5], sub: r[6], w: r[7] }));
-      for (const e of EXTRA_PORTS) places.push({ type: 'p', name: e[0], a2: e[1], lon: e[2], lat: e[3], code: e[4], sub: '', w: 2 });
-      for (const p of places) { const shown = p.type === 'a' ? tr(p.sub || p.name) : tr(p.name); p.show = shown; p.key = ' ' + norm(shown) + ' ' + norm(p.name) + ' ' + norm(p.sub) + ' ' + norm(KRender.countryName(p.a2)) + ' '; p.ck = (p.code || '').toLowerCase(); }
       await fontsP;
       $('loading').hidden = true;
       rebuild(); renderEditor(); requestAnimationFrame(loop);
@@ -115,11 +113,18 @@
   function flagsReady() { return Promise.all(flagJobs); }
 
   // ---------- trip -> scene ----------
+  const draftKeys = new Map();
+  function draftLeg(k) { const [a, b] = draftKeys.get(k); return { path: KCore.greatCircle(a, b), nm: KCore.hav(a, b) }; }
+  // a leg comes from the cache; a new one is drawn straight for a moment while the worker finds the sea route
   function legOf(a, b, mode) {
     const k = legKey(a, b, mode);
-    if (!legCache.has(k)) legCache.set(k, { mode, ...KCore.buildLeg(geo, [a.lon, a.lat], [b.lon, b.lat], mode) });
-    return legCache.get(k);
+    if (legCache.has(k)) return legCache.get(k);
+    const A = [a.lon, a.lat], B = [b.lon, b.lat]; draftKeys.set(k, [A, B]);
+    if (mode === 'plane') { const L = { mode, path: KCore.greatCircle(A, B), nm: KCore.hav(A, B) }; legCache.set(k, L); return L; }
+    if (!pendingLegs.has(k)) { pendingLegs.add(k); worker.postMessage({ type: 'leg', key: k, a: A, b: B, mode }); }
+    return { mode, draft: true, ...draftLeg(k) };
   }
+  function legsReady() { return pendingLegs.size ? new Promise(res => { const iv = setInterval(() => { if (!pendingLegs.size) { clearInterval(iv); setTimeout(res, 80); } }, 100); }) : Promise.resolve(); }
   function rebuild() {
     document.documentElement.dataset.ktheme = trip.theme;
     trip.stops.forEach(s => flagImg(s.a2));
@@ -130,6 +135,7 @@
     pscene = KRender.preparePassport(scene);
     t = Math.min(t, dur());
     updateTime(); save(); dirty = true;
+    $('calc').textContent = pendingLegs.size ? 'Gemi rotası hesaplanıyor…' : '';
     try { window.claude?.hot?.snapshot?.(() => ({ trip })); } catch (e) { }
   }
   const dur = () => film === 'route' ? (scene ? scene.dur : 0) : (pscene ? pscene.dur : 0);
@@ -272,30 +278,19 @@
 
   // ---------- search ----------
   let results = [], active = -1;
+  let searchSeq = 0;
   function search() {
-    const q = norm($('q').value.trim()); const box = $('results');
-    if (q.length < 2) { box.hidden = true; results = []; $('q').setAttribute('aria-expanded', 'false'); return; }
-    const out = [];
-    for (const p of places) {
-      let s = 0;
-      if (p.ck && p.ck === q) s = 1000;
-      else if (p.key.startsWith(' ' + q)) s = 520;
-      else if (p.key.includes(' ' + q)) s = 320;
-      else if (q.length >= 3 && p.key.includes(q)) s = 120;
-      else continue;
-      s += p.w * 12;
-      if (nextMode === 'ship' && trip.stops.length) s += p.type === 'p' ? 160 : p.type === 'c' ? 40 : 0;
-      if (nextMode === 'plane' && trip.stops.length) s += p.type === 'a' ? 160 : p.type === 'c' ? 40 : 0;
-      if (!trip.stops.length) s += p.type === 'p' ? 60 : 0;
-      out.push([s, p]);
-    }
-    out.sort((a, b) => b[0] - a[0]);
-    const seen = new Set(); results = [];
-    for (const [, p] of out) { const k = p.type + p.show + p.a2 + (p.code || ''); if (seen.has(k)) continue; seen.add(k); results.push(p); if (results.length >= 8) break; }
-    active = results.length ? 0 : -1;
+    const q = $('q').value.trim(); const box = $('results');
+    if (norm(q).length < 2) { box.hidden = true; results = []; $('q').setAttribute('aria-expanded', 'false'); return; }
+    if (!workerReady) { box.innerHTML = '<li class="none">Liman listesi yükleniyor…</li>'; box.hidden = false; return; }
+    worker.postMessage({ type: 'search', seq: ++searchSeq, q, mode: nextMode, hasStops: trip.stops.length > 0 });
+  }
+  function showResults(list) {
+    const box = $('results'); if (norm($('q').value.trim()).length < 2) return;
+    results = list; active = results.length ? 0 : -1;
     box.innerHTML = results.length ? results.map((p, i) => `<li role="option" id="r${i}" aria-selected="${i === active}" data-i="${i}">
       <span class="ic">${p.type === 'p' ? svgI.anchor : p.type === 'a' ? svgI.plane : svgI.pin}</span>
-      <span class="nm"><b>${esc(p.type === 'a' ? (p.show + ' · ' + p.name) : p.show)}</b><span>${esc([KRender.countryName(p.a2), KIND[p.type]].join(' · '))}</span></span>
+      <span class="nm"><b>${esc(p.type === 'a' ? (p.show + ' · ' + p.name) : p.show)}</b><span>${esc([p.country, KIND[p.type]].join(' · '))}</span></span>
       <span class="cd">${esc(p.code || '')}</span></li>`).join('') : '<li class="none">Bulunamadı. Aşağıdaki "Listede yok mu?" bölümünden koordinatla ekleyebilirsiniz.</li>';
     box.hidden = false; $('q').setAttribute('aria-expanded', 'true'); $('q').setAttribute('aria-activedescendant', active >= 0 ? 'r0' : '');
   }
@@ -386,9 +381,10 @@
   async function exportVideo() {
     if (!scene || exporting) return;
     exporting = true; cancel = false; playing = false;
-    const W = 1080, H = 1920, fps = trip.fps || 30, D = dur(), N = Math.ceil(D * fps) + Math.round(fps * 0.4);
+    const W = 1080, H = 1920, fps = trip.fps || 30; let D = dur(), N = 0;
     const off = document.createElement('canvas'); off.width = W; off.height = H; const oc = off.getContext('2d');
-    $('result').hidden = true; $('progress').hidden = false; setProg(0, 'Hazırlanıyor…');
+    $('result').hidden = true; $('progress').hidden = false; setProg(0, pendingLegs.size ? 'Gemi rotası hesaplanıyor…' : 'Hazırlanıyor…');
+    await legsReady(); rebuild(); D = dur(); N = Math.ceil(D * fps) + Math.round(fps * 0.4);
     await flagsReady();
     scene.pxBoost = 1;
     try {
