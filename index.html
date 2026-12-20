@@ -125,7 +125,10 @@ input[type=text],input[type=search],input[type=date]{height:44px;border-radius:1
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .note button{border:0;background:none;color:var(--acc);text-decoration:underline;padding:0;font-size:13px;min-height:24px}
 #stops{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column}
-.stop{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto 40px;gap:10px;align-items:center;padding:6px 0}
+.stop{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto 40px 40px;gap:8px;align-items:center;padding:6px 0;border-radius:10px}
+.stop.editing{background:var(--accSoft);box-shadow:0 0 0 1.5px var(--acc);padding-inline:6px}
+.add.editmode{border-color:var(--acc)}
+#editBar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
 .num{width:30px;height:30px;border-radius:50%;border:1.6px solid var(--sea);display:flex;align-items:center;justify-content:center;font:700 15px var(--disp)}
 .who{display:flex;flex-direction:column;line-height:1.25}.who b{font-weight:600;font-size:15px}.who span{font-size:12px;color:var(--mute)}
 .date input{height:36px;width:138px;font-size:14px;padding:0 6px}
@@ -139,7 +142,7 @@ input[type=text],input[type=search],input[type=date]{height:44px;border-radius:1
 .seg button[aria-pressed=true]{background:var(--accSoft);color:var(--ink)}
 .seg button[aria-pressed=true] svg{color:var(--acc)}
 .dist{font-size:13px;color:var(--mute)}
-@media(max-width:520px){.stop{grid-template-columns:30px minmax(0,1fr) 40px}.stop .code{display:none}.stop .date{grid-column:2;grid-row:2}.stop .del{grid-column:3;grid-row:1}}
+@media(max-width:520px){.stop{grid-template-columns:30px minmax(0,1fr) 40px 40px}.stop .code{display:none}.stop .date{grid-column:2/-1;grid-row:2}}
 .add{margin-top:14px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;gap:10px}
 #modeRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #modeRow button{height:48px;border-radius:10px;border:1px solid var(--line);background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;font:600 18px var(--disp)}
@@ -184,6 +187,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;font-s
     <p class="note" id="sampleNote">Örnek rota yüklendi. Kendi rotanız için <button type="button" id="clear2">temizleyin</button> ya da durakları düzenleyin.</p>
     <ol id="stops" aria-label="Duraklar"></ol>
     <div class="add">
+      <div id="editBar" hidden><span id="editWhat"></span><button type="button" class="ghost" id="editCancel">Vazgeç</button></div>
       <span class="lbl" id="addLabel">Sonraki yer</span>
       <div id="modeRow" role="group" aria-label="Bu bacakta ulaşım">
         <button type="button" data-next="ship" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 17l2 3h14l2-3M4 17l1.5-5h13L20 17M8 12V7h8v5M12 4v3"/></svg>Gemi</button>
