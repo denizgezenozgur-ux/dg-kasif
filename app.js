@@ -19,7 +19,7 @@
   };
   let trip = JSON.parse(JSON.stringify(SAMPLE));
   let nextMode = 'ship';
-  let editIdx = -1;
+  let editIdx = -1, insIdx = -1;
   let film = 'route';
   const assets = { features: [], byA2: new Map(), flags: {} };
   let worker = null, workerReady = false;
@@ -177,7 +177,7 @@
 
   // ---------- editor ----------
   const KIND = { p: 'Liman', a: 'Havalimanı', c: 'Şehir' };
-  const svgI = { ship: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l2 3h14l2-3M4 17l1.5-5h13L20 17M8 12V7h8v5M12 4v3"/></svg>', plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/></svg>', anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14a8 8 0 0 0 16 0"/></svg>', pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>' };
+  const svgI = { ship: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l2 3h14l2-3M4 17l1.5-5h13L20 17M8 12V7h8v5M12 4v3"/></svg>', plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/></svg>', anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14a8 8 0 0 0 16 0"/></svg>', pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', edit: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>', plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' };
   const unitK = () => trip.units === 'km' ? KCore.NM_KM : 1;
   function renderEditor() {
     $('title').value = trip.title || ''; $('name').value = trip.name || ''; $('prof').value = KRender.profName(trip.profession);
@@ -191,10 +191,11 @@
     trip.stops.forEach((s, i) => {
       if (i > 0) {
         const L = scene && scene.legs[i - 1]; const m = trip.modes[i - 1];
-        rows.push(`<li class="leg"><span class="rail"></span><div class="seg" role="group" aria-label="${i}. bacak için ulaşım">
+        rows.push(`<li class="leg${i === insIdx ? ' inserting' : ''}"><span class="rail"></span><div class="seg" role="group" aria-label="${i}. bacak için ulaşım">
           <button type="button" data-leg="${i - 1}" data-m="ship" aria-pressed="${m === 'ship'}">${svgI.ship}Gemi</button>
           <button type="button" data-leg="${i - 1}" data-m="plane" aria-pressed="${m === 'plane'}">${svgI.plane}Uçak</button></div>
-          <span class="dist">${L ? Math.round(L.nm * unitK()).toLocaleString('tr-TR') + ' ' + trip.units : ''}</span></li>`);
+          <span class="dist">${L ? Math.round(L.nm * unitK()).toLocaleString('tr-TR') + ' ' + trip.units : ''}</span>
+          <button type="button" class="ins" data-ins="${i}" aria-label="${esc(trip.stops[i - 1].name)} ile ${esc(s.name)} arasına durak ekle">${svgI.plus}<span class="t">Araya ekle</span></button></li>`);
       }
       rows.push(`<li class="stop${i === editIdx ? ' editing' : ''}"${i === editIdx ? ' aria-current="true"' : ''}><span class="num">${i + 1}</span><div class="who"><b>${esc(s.name)}</b><span>${esc([KRender.countryName(s.a2), KIND[s.kind] || ''].filter(Boolean).join(' · '))}</span></div>
         <label class="date"><span class="sr">${esc(s.name)} tarihi</span><input type="date" id="d${i}" data-date="${i}" value="${esc(s.date || '')}"></label>
@@ -205,26 +206,36 @@
     $('stops').innerHTML = rows.join('');
     const editing = editIdx >= 0 && editIdx < trip.stops.length;
     if (!editing) editIdx = -1;
+    const inserting = !editing && insIdx > 0 && insIdx < trip.stops.length;
+    if (!inserting) insIdx = -1;
     $('modeRow').hidden = trip.stops.length === 0 || editing;
-    $('editBar').hidden = !editing;
-    if (editing) $('editWhat').textContent = `${editIdx + 1}. durak değiştiriliyor: ${trip.stops[editIdx].name}`;
-    document.querySelector('.add').classList.toggle('editmode', editing);
+    $('editBar').hidden = !(editing || inserting);
+    $('moveRow').hidden = !editing || trip.stops.length < 2;
+    if (editing) { $('editWhat').textContent = `${editIdx + 1}. durak: ${trip.stops[editIdx].name}`; $('moveUp').disabled = editIdx === 0; $('moveDown').disabled = editIdx === trip.stops.length - 1; }
+    if (inserting) $('editWhat').textContent = `${insIdx + 1}. sıraya yeni durak · ${trip.stops[insIdx - 1].name} ile ${trip.stops[insIdx].name} arası`;
+    $('modeLabel').textContent = inserting ? `${trip.stops[insIdx - 1].name} çıkışı, yeni durağa nasıl gidilecek?` : '';
+    $('modeLabel').hidden = !inserting;
+    document.querySelector('.add').classList.toggle('editmode', editing || inserting);
     document.querySelectorAll('[data-next]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.next === nextMode)));
-    $('q').placeholder = editing ? 'Yeni yer: liman, havalimanı kodu veya şehir' : trip.stops.length ? 'Sonraki yer: liman, havalimanı kodu veya şehir' : 'Başlangıç: liman, havalimanı kodu veya şehir';
-    $('addLabel').textContent = editing ? 'Yerine gelecek yer' : trip.stops.length ? 'Sonraki yer' : 'Başlangıç yeri';
-    $('customAdd').textContent = editing ? 'Durağı değiştir' : 'Durağı ekle';
+    $('q').placeholder = editing ? 'Yeni yer: liman, havalimanı kodu veya şehir' : inserting ? 'Araya girecek yer: liman, havalimanı kodu veya şehir' : trip.stops.length ? 'Sonraki yer: liman, havalimanı kodu veya şehir' : 'Başlangıç: liman, havalimanı kodu veya şehir';
+    $('addLabel').textContent = editing ? 'Yerine gelecek yer (değiştirmek için arayın)' : inserting ? 'Araya girecek yer' : trip.stops.length ? 'Sonraki yer' : 'Başlangıç yeri';
+    $('customAdd').textContent = editing ? 'Durağı değiştir' : inserting ? 'Durağı araya ekle' : 'Durağı ekle';
   }
   function changed() { trip.sample = false; rebuild(); renderEditor(); }
 
   $('stops').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    const focusAdd = () => { document.querySelector('.add').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); $('q').focus({ preventScroll: true }); };
+    if (b.dataset.ins !== undefined) {
+      insIdx = +b.dataset.ins; editIdx = -1; nextMode = trip.modes[insIdx - 1] || 'ship'; $('q').value = ''; $('qdate').value = ''; renderEditor(); focusAdd(); return;
+    }
     if (b.dataset.edit !== undefined) {
-      editIdx = +b.dataset.edit; renderEditor();
+      editIdx = +b.dataset.edit; insIdx = -1; renderEditor();
       $('qdate').value = trip.stops[editIdx].date || ''; $('q').value = '';
       document.querySelector('.add').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
       $('q').focus({ preventScroll: true }); return;
     }
-    if (b.dataset.del !== undefined) { const i = +b.dataset.del; if (editIdx === i) editIdx = -1; else if (editIdx > i) editIdx--; trip.stops.splice(i, 1); trip.modes.splice(Math.max(0, i - 1), 1); if (trip.modes.length > Math.max(0, trip.stops.length - 1)) trip.modes.length = Math.max(0, trip.stops.length - 1); changed(); }
+    if (b.dataset.del !== undefined) { const i = +b.dataset.del; insIdx = -1; if (editIdx === i) editIdx = -1; else if (editIdx > i) editIdx--; trip.stops.splice(i, 1); trip.modes.splice(Math.max(0, i - 1), 1); if (trip.modes.length > Math.max(0, trip.stops.length - 1)) trip.modes.length = Math.max(0, trip.stops.length - 1); changed(); }
     if (b.dataset.leg !== undefined) { trip.modes[+b.dataset.leg] = b.dataset.m; changed(); }
   });
   $('stops').addEventListener('change', e => { const i = e.target.dataset.date; if (i !== undefined) { trip.stops[+i].date = e.target.value; changed(); } });
@@ -237,7 +248,7 @@
   $('themebtn').addEventListener('click', () => { trip.theme = trip.theme === 'dark' ? 'light' : 'dark'; rebuild(); renderEditor(); });
   $('clear').addEventListener('click', () => { $('confirmClear').hidden = false; $('confirmYes').focus(); });
   $('confirmNo').addEventListener('click', () => { $('confirmClear').hidden = true; });
-  $('confirmYes').addEventListener('click', () => { $('confirmClear').hidden = true; editIdx = -1; trip = { ...trip, title: '', stops: [], modes: [], sample: false }; t = 0; rebuild(); renderEditor(); $('q').focus(); });
+  $('confirmYes').addEventListener('click', () => { $('confirmClear').hidden = true; editIdx = -1; insIdx = -1; trip = { ...trip, title: '', stops: [], modes: [], sample: false }; t = 0; rebuild(); renderEditor(); $('q').focus(); });
   $('loadSample').addEventListener('click', () => { const keep = { name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps }; trip = { ...JSON.parse(JSON.stringify(SAMPLE)), ...keep }; t = 0; rebuild(); renderEditor(); });
   // ---------- route files ----------
   async function saveBlob(blob, name, msgEl) {
@@ -264,7 +275,7 @@
       const modes = stops.slice(1).map((_, i) => (Array.isArray(T.modes) && T.modes[i] === 'plane') ? 'plane' : 'ship');
       seedLegs(doc.legs);
       trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, stops, modes, sample: false };
-      editIdx = -1; t = 0; playing = true; $('result').hidden = true; rebuild(); renderEditor();
+      editIdx = -1; insIdx = -1; t = 0; playing = true; $('result').hidden = true; rebuild(); renderEditor();
       $('fileMsg').textContent = `"${trip.title || f.name}" açıldı · ${stops.length} durak.`;
     } catch (er) { $('fileMsg').textContent = 'Bu dosya bir Kâşif rota dosyası değil ya da bozuk.'; }
   });
@@ -296,6 +307,16 @@
   }
   // in edit mode the chosen place replaces that stop; its legs keep their ship or plane
   function placeStop(stop) {
+    if (insIdx > 0 && insIdx < trip.stops.length) {
+      // the leg into the new stop takes the chosen mode; the leg out of it keeps the old one
+      const i = insIdx; insIdx = -1;
+      trip.stops.splice(i, 0, stop); trip.modes.splice(i - 1, 0, nextMode);
+      $('q').value = ''; $('qdate').value = ''; $('results').hidden = true; $('q').setAttribute('aria-expanded', 'false');
+      changed(); t = scene ? Math.max(0, scene.tl.filter(s => s.k === 'fly')[i - 1]?.t0 ?? 0) : 0; playing = true;
+      $('fileMsg').textContent = `"${stop.name}" ${i + 1}. sıraya eklendi; sonraki duraklar bir sıra kaydı.`;
+      const row = document.querySelectorAll('#stops .stop')[i]; if (row) row.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
     if (editIdx < 0 || editIdx >= trip.stops.length) return false;
     const i = editIdx; editIdx = -1;
     trip.stops[i] = { ...stop, date: stop.date || trip.stops[i].date || '' };
@@ -349,7 +370,16 @@
     ['cName', 'cLat', 'cLon'].forEach(i => $(i).value = ''); $('qdate').value = ''; $('cMsg').textContent = `${name} eklendi${a2 ? ' · ' + KRender.countryName(a2) : ''}.`;
     changed(); t = Math.max(0, scene ? scene.dur - 6 : 0); playing = true;
   });
-  $('editCancel').addEventListener('click', () => { editIdx = -1; $('q').value = ''; $('qdate').value = ''; renderEditor(); });
+  function moveStop(d) {
+    const i = editIdx, j = i + d; if (i < 0 || j < 0 || j >= trip.stops.length) return;
+    [trip.stops[i], trip.stops[j]] = [trip.stops[j], trip.stops[i]];
+    editIdx = j; changed();
+    $('fileMsg').textContent = `"${trip.stops[j].name}" ${j + 1}. sıraya taşındı.`;
+    const row = document.querySelectorAll('#stops .stop')[j]; if (row) row.scrollIntoView({ block: 'nearest' });
+  }
+  $('moveUp').addEventListener('click', () => moveStop(-1));
+  $('moveDown').addEventListener('click', () => moveStop(1));
+  $('editCancel').addEventListener('click', () => { editIdx = -1; insIdx = -1; $('q').value = ''; $('qdate').value = ''; renderEditor(); });
   $('q').addEventListener('input', search);
   $('q').addEventListener('blur', () => setTimeout(() => { $('results').hidden = true; $('q').setAttribute('aria-expanded', 'false'); }, 150));
   $('q').addEventListener('focus', () => { if ($('q').value.trim().length >= 2) search(); });

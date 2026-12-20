@@ -129,6 +129,13 @@ input[type=text],input[type=search],input[type=date]{height:44px;border-radius:1
 .stop.editing{background:var(--accSoft);box-shadow:0 0 0 1.5px var(--acc);padding-inline:6px}
 .add.editmode{border-color:var(--acc)}
 #editBar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600;font-size:15px}
+#moveRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#moveRow .lbl{flex:1 1 100%}
+#moveRow button{display:flex;align-items:center;gap:6px;flex:1}#moveRow button:disabled{opacity:.4;cursor:default}
+.seg{flex:none}.dist{white-space:nowrap}
+.ins{margin-left:auto;min-width:40px;justify-content:center;white-space:nowrap;height:36px;padding:0 10px;border-radius:10px;border:1px dashed var(--line);background:transparent;color:var(--mute);display:flex;align-items:center;gap:4px;font:600 14px var(--disp)}
+.ins:hover,.leg.inserting .ins{color:var(--acc);border-color:var(--acc)}
+.leg.inserting .rail{background:var(--acc);width:3px}
+@media(max-width:520px){.ins .t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.ins{width:40px;padding:0}}
 .num{width:30px;height:30px;border-radius:50%;border:1.6px solid var(--sea);display:flex;align-items:center;justify-content:center;font:700 15px var(--disp)}
 .who{display:flex;flex-direction:column;line-height:1.25}.who b{font-weight:600;font-size:15px}.who span{font-size:12px;color:var(--mute)}
 .date input{height:36px;width:138px;font-size:14px;padding:0 6px}
@@ -188,7 +195,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;font-s
     <p class="note" id="sampleNote">Örnek rota yüklendi. Kendi rotanız için <button type="button" id="clear2">temizleyin</button> ya da durakları düzenleyin.</p>
     <ol id="stops" aria-label="Duraklar"></ol>
     <div class="add">
-      <div id="editBar" hidden><span id="editWhat"></span><button type="button" class="ghost" id="editCancel">Vazgeç</button></div>
+      <div id="editBar" hidden><span id="editWhat"></span><button type="button" class="ghost" id="editCancel">Bitti</button></div>
+      <div id="moveRow" hidden><span class="lbl">Sırasını değiştir</span><button type="button" class="ghost" id="moveUp"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Yukarı</button><button type="button" class="ghost" id="moveDown"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Aşağı</button></div>
+      <span class="lbl" id="modeLabel" hidden></span>
       <span class="lbl" id="addLabel">Sonraki yer</span>
       <div id="modeRow" role="group" aria-label="Bu bacakta ulaşım">
         <button type="button" data-next="ship" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 17l2 3h14l2-3M4 17l1.5-5h13L20 17M8 12V7h8v5M12 4v3"/></svg>Gemi</button>
