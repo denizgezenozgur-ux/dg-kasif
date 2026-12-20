@@ -208,9 +208,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;font-s
       </details>
     </div>
     <div class="row">
+      <button type="button" class="ghost" id="routeSave">Rotayı kaydet</button>
+      <label class="filebtn">Rota dosyası aç<input type="file" id="routeOpen" accept=".json,application/json"></label>
       <button type="button" class="ghost" id="clear">Yeni rota</button>
-      <button type="button" class="ghost" id="loadSample">Örnek rotayı yükle</button>
+      <button type="button" class="ghost" id="loadSample">Örnek rota</button>
     </div>
+    <p class="lbl" id="fileMsg" aria-live="polite">Rotayı dosya olarak kaydedin; istediğiniz zaman "Rota dosyası aç" ile kaldığınız yerden devam edin.</p>
     <div id="confirmClear" hidden role="alertdialog" aria-label="Rotayı temizle">Tüm duraklar silinsin mi?
       <div><button type="button" class="ghost" id="confirmYes">Evet, temizle</button><button type="button" class="ghost" id="confirmNo">Vazgeç</button></div>
     </div>

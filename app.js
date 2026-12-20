@@ -39,8 +39,23 @@
   let t = 0, playing = true, last = 0;
   const legCache = new Map();
 
+  const r4 = v => Math.round(v * 1e4) / 1e4;
+  const legKey = (a, b, mode) => `${a.lon},${a.lat}>${b.lon},${b.lat}:${mode}`;
+  function currentLegs() {
+    const out = [];
+    for (let i = 1; i < trip.stops.length; i++) {
+      const k = legKey(trip.stops[i - 1], trip.stops[i], trip.modes[i - 1] || 'ship'); const L = legCache.get(k);
+      if (L) out.push({ k, mode: L.mode, nm: Math.round(L.nm * 10) / 10, path: L.path.map(p => [r4(p[0]), r4(p[1])]) });
+    }
+    return out;
+  }
+  function seedLegs(list) {
+    if (!Array.isArray(list)) return;
+    for (const L of list) if (L && typeof L.k === 'string' && Array.isArray(L.path) && L.path.length > 1 && L.path.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) && isFinite(L.nm)) legCache.set(L.k, { mode: L.mode === 'plane' ? 'plane' : 'ship', nm: +L.nm, path: L.path.map(p => [+p[0], +p[1]]) });
+  }
+  const tripData = () => ({ title: trip.title, name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps, stops: trip.stops, modes: trip.modes });
   const save = () => {
-    try { localStorage.setItem('kasif.v1', JSON.stringify(trip)); } catch (e) { }
+    try { localStorage.setItem('kasif.v1', JSON.stringify(trip)); localStorage.setItem('kasif.legs', JSON.stringify(currentLegs())); } catch (e) { }
   };
   const load = () => {
     try { const s = JSON.parse(localStorage.getItem('kasif.v1') || 'null'); if (s && Array.isArray(s.stops)) return s; } catch (e) { }
@@ -66,6 +81,10 @@
         assets.features.push(f); if (a2 && !assets.byA2.has(a2)) assets.byA2.set(a2, f);
       }
       geo.land = KCore.landFromFeatures(feats);
+      try {
+        const w110 = await fetchJSON('data/world110.json', 'Dünya haritası');
+        assets.lite = topojson.feature(w110, w110.objects.countries).features.map(f => { const b = d3.geoBounds(f); f.a2 = f.properties.a2; f.b = { lon0: b[0][0], lon1: b[1][0], lat0: b[0][1], lat1: b[1][1], wide: b[0][0] > b[1][0] }; return f; });
+      } catch (e) { assets.lite = null; }
       const net = await fetchJSON('data/sea.json', 'Deniz yolları');
       geo.sea = KSea.build(net);
       const P = await fetchJSON('data/places.json', 'Limanlar ve havalimanları');
@@ -96,7 +115,7 @@
 
   // ---------- trip -> scene ----------
   function legOf(a, b, mode) {
-    const k = `${a.lon},${a.lat}>${b.lon},${b.lat}:${mode}`;
+    const k = legKey(a, b, mode);
     if (!legCache.has(k)) legCache.set(k, { mode, ...KCore.buildLeg(geo, [a.lon, a.lat], [b.lon, b.lat], mode) });
     return legCache.get(k);
   }
@@ -109,7 +128,7 @@
     scene = KRender.prepare(T, assets); scene.photo = photoImg;
     pscene = KRender.preparePassport(scene);
     t = Math.min(t, dur());
-    updateTime(); save();
+    updateTime(); save(); dirty = true;
     try { window.claude?.hot?.snapshot?.(() => ({ trip })); } catch (e) { }
   }
   const dur = () => film === 'route' ? (scene ? scene.dur : 0) : (pscene ? pscene.dur : 0);
@@ -117,7 +136,7 @@
   // ---------- preview ----------
   const cv = $('stage'), ctx = cv.getContext('2d');
   function sizeCanvas() {
-    const r = cv.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = cv.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1, 540 / Math.max(1, r.width));
     const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   }
@@ -126,16 +145,22 @@
     ctx.fillStyle = th.sea; ctx.fillRect(0, 0, W, H); ctx.fillStyle = th.mute; ctx.textAlign = 'center';
     ctx.font = `400 ${W / 405 * 15}px Inter, sans-serif`; ctx.fillText('İlk durağı ekleyin', W / 2, H / 2);
   }
-  function frame(c, W, H, tt) {
+  function frame(c, W, H, tt, preview) {
     if (!scene) return;
+    scene.preview = !!preview;
     if (film === 'route') KRender.drawRoute(c, W, H, tt, scene); else KRender.drawPassport(c, W, H, tt, scene, pscene);
   }
+  let drawnAt = -1;
   function loop(now) {
-    const dt = last ? (now - last) / 1000 : 0; last = now;
-    if (playing && scene && !exporting) { t += dt; if (t > dur() + 0.6) t = 0; }
-    if (!exporting) { sizeCanvas(); if (scene) frame(ctx, cv.width, cv.height, Math.min(t, dur())); else drawEmpty(); updateTime(); }
     requestAnimationFrame(loop);
+    if (now - drawnAt < 30) return; // about 30 frames a second is enough for the preview
+    drawnAt = now;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
+    if (playing && scene && !exporting) { t += dt; if (t > dur() + 0.6) t = 0; }
+    if (!exporting && (playing || dirty)) { dirty = false; sizeCanvas(); if (scene) frame(ctx, cv.width, cv.height, Math.min(t, dur()), true); else drawEmpty(); updateTime(); }
   }
+  let dirty = true;
+  addEventListener('resize', () => { dirty = true; });
   function updateTime() {
     const d = dur(); $('scrub').max = String(d); $('scrub').value = String(Math.min(t, d));
     const f = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -194,6 +219,36 @@
   $('confirmNo').addEventListener('click', () => { $('confirmClear').hidden = true; });
   $('confirmYes').addEventListener('click', () => { $('confirmClear').hidden = true; trip = { ...trip, title: '', stops: [], modes: [], sample: false }; t = 0; rebuild(); renderEditor(); $('q').focus(); });
   $('loadSample').addEventListener('click', () => { const keep = { name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps }; trip = { ...JSON.parse(JSON.stringify(SAMPLE)), ...keep }; t = 0; rebuild(); renderEditor(); });
+  // ---------- route files ----------
+  async function saveBlob(blob, name, msgEl) {
+    const dl = await getDl();
+    if (dl) { try { await dl.save({ filename: name, data: blob }); msgEl.textContent = `${name} kaydedildi.`; } catch (e) { msgEl.textContent = e && e.code === 'declined' ? 'Kaydetme iptal edildi.' : 'Kaydedilemedi, tekrar deneyin.'; } return; }
+    if (window.claude) { msgEl.textContent = 'Bu görünümde dosya kaydedilemiyor.'; return; }
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = name; document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000); msgEl.textContent = `${name} İndirilenler klasörüne kaydedildi.`;
+  }
+  $('routeSave').addEventListener('click', () => {
+    if (!trip.stops.length) { $('fileMsg').textContent = 'Kaydedilecek durak yok.'; return; }
+    const doc = { app: 'kasif-pasaportu', v: 1, saved: new Date().toISOString(), trip: tripData(), legs: currentLegs() };
+    const slug = norm(trip.title || 'rota').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rota';
+    saveBlob(new Blob([JSON.stringify(doc)], { type: 'application/json' }), `kasif-rota-${slug}.json`, $('fileMsg'));
+  });
+  $('routeOpen').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const doc = JSON.parse(await f.text());
+      const T = doc && doc.trip;
+      const okStop = s => s && typeof s.name === 'string' && isFinite(s.lon) && isFinite(s.lat) && Math.abs(s.lat) <= 90;
+      if (!T || !Array.isArray(T.stops) || !T.stops.length || !T.stops.every(okStop)) throw new Error('bad');
+      const stops = T.stops.map(s => ({ name: String(s.name).slice(0, 80), a2: typeof s.a2 === 'string' ? s.a2.slice(0, 5) : '', lon: +s.lon, lat: +s.lat, code: typeof s.code === 'string' ? s.code.slice(0, 12) : '', kind: ['p', 'a', 'c'].includes(s.kind) ? s.kind : 'p', date: /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : '' }));
+      const modes = stops.slice(1).map((_, i) => (Array.isArray(T.modes) && T.modes[i] === 'plane') ? 'plane' : 'ship');
+      seedLegs(doc.legs);
+      trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, stops, modes, sample: false };
+      t = 0; playing = true; $('result').hidden = true; rebuild(); renderEditor();
+      $('fileMsg').textContent = `"${trip.title || f.name}" açıldı · ${stops.length} durak.`;
+    } catch (er) { $('fileMsg').textContent = 'Bu dosya bir Kâşif rota dosyası değil ya da bozuk.'; }
+  });
+
   $('photo').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { const bmp = await createImageBitmap(f); const s = Math.min(1, 480 / Math.max(bmp.width, bmp.height)); const c = document.createElement('canvas'); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); photoImg = c; setPhotoThumb(c); try { localStorage.setItem('kasif.photo', c.toDataURL('image/jpeg', 0.85)); } catch (er) { } rebuild(); } catch (er) { $('photoMsg').textContent = 'Bu fotoğraf açılamadı.'; }
@@ -281,9 +336,9 @@
   $('results').addEventListener('mousedown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); pick(results[+li.dataset.i]); } });
 
   // ---------- player ----------
-  $('play').addEventListener('click', () => { playing = !playing; if (playing && t >= dur()) t = 0; updateTime(); });
-  $('scrub').addEventListener('input', e => { t = +e.target.value; playing = false; updateTime(); });
-  document.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => { film = b.dataset.film; document.querySelectorAll('[data-film]').forEach(x => x.setAttribute('aria-selected', String(x === b))); t = 0; playing = true; $('result').hidden = true; updateTime(); }));
+  $('play').addEventListener('click', () => { playing = !playing; if (playing && t >= dur()) t = 0; dirty = true; updateTime(); });
+  $('scrub').addEventListener('input', e => { t = +e.target.value; playing = false; dirty = true; updateTime(); });
+  document.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => { film = b.dataset.film; document.querySelectorAll('[data-film]').forEach(x => x.setAttribute('aria-selected', String(x === b))); t = 0; playing = true; dirty = true; $('result').hidden = true; updateTime(); }));
 
   // ---------- export ----------
   let exporting = false, cancel = false, lastBlob = null, lastName = '';
@@ -379,6 +434,7 @@
   // ---------- start ----------
   function start(data) {
     const s = (data && data.trip) || load(); if (s) trip = { ...trip, ...s };
+    try { seedLegs(JSON.parse(localStorage.getItem('kasif.legs') || '[]')); } catch (e) { }
     try { const ph = localStorage.getItem('kasif.photo'); if (ph) { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); photoImg = c; setPhotoThumb(c); if (scene) { scene.photo = c; } }; im.src = ph; } } catch (e) { }
     document.documentElement.dataset.ktheme = trip.theme;
     boot();

@@ -1,6 +1,6 @@
 // Kâşif Pasaportu · offline cache
-const V = 'kasif-fd01096c39';
-const CORE = ["./", ".nojekyll", "README.md", "app.js", "apple-touch-icon.png", "core.js", "data/places.json", "data/sea.json", "data/world.json", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "lib/d3.min.js", "lib/mp4-muxer.js", "lib/topojson-client.min.js", "manifest.webmanifest", "render.js", "sea.js"];
+const V = 'kasif-888e70c1cb';
+const CORE = ["./", ".nojekyll", "README.md", "app.js", "apple-touch-icon.png", "core.js", "data/places.json", "data/sea.json", "data/world.json", "data/world110.json", "favicon-32.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "lib/d3.min.js", "lib/mp4-muxer.js", "lib/topojson-client.min.js", "manifest.webmanifest", "render.js", "sea.js"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

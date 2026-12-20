@@ -210,7 +210,9 @@
     // land
     const visitT = new Map(S.visits.map(v => [v.a2, v.t]));
     ctx.lineJoin = 'round';
-    for (const f of S.assets.features) {
+    // the light map is used in the preview, and wherever the view is wide enough that detail is lost
+    const lite = S.assets.lite && (S.preview ? view[2] > 0.12 : view[2] > 0.9);
+    for (const f of (lite ? S.assets.lite : S.assets.features)) {
       if (!intersects(f.b, vb)) continue;
       ctx.beginPath(); path(f);
       ctx.fillStyle = th.land; ctx.fill();
