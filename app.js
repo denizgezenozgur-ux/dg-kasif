@@ -19,7 +19,7 @@
 
   // ---------- state ----------
   const SAMPLE = {
-    title: "Ege'den Karadeniz'e", name: 'Özgür Denizgezen', profession: 'denizci', units: 'nm', theme: 'dark', fps: 30,
+    title: "Ege'den Karadeniz'e", name: 'Özgür Denizgezen', profession: 'Denizci', units: 'nm', theme: 'dark', fps: 30,
     stops: [
       { name: 'İstanbul', a2: 'TR', lon: 28.981, lat: 41.025, code: 'TRIST', kind: 'p', date: '2026-03-03' },
       { name: 'Pire', a2: 'GR', lon: 23.627, lat: 37.942, code: 'GRPIR', kind: 'p', date: '2026-03-06' },
@@ -148,7 +148,7 @@
   const svgI = { ship: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l2 3h14l2-3M4 17l1.5-5h13L20 17M8 12V7h8v5M12 4v3"/></svg>', plane: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.5c0-.8.7-1.5 1.5-1.5s1.5.7 1.5 1.5V9l7 4v2l-7-2v5l2 1.5V21l-3.5-1-3.5 1v-1.5l2-1.5v-5l-7 2v-2l7-4z"/></svg>', anchor: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M4 14a8 8 0 0 0 16 0"/></svg>', pin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/></svg>', x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>' };
   const unitK = () => trip.units === 'km' ? KCore.NM_KM : 1;
   function renderEditor() {
-    $('title').value = trip.title || ''; $('name').value = trip.name || ''; $('prof').value = trip.profession || 'denizci';
+    $('title').value = trip.title || ''; $('name').value = trip.name || ''; $('prof').value = KRender.profName(trip.profession);
     $('fps').value = String(trip.fps || 30);
     document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.units === trip.units)));
     $('themebtn').setAttribute('aria-label', trip.theme === 'dark' ? 'Aydınlık temaya geç' : 'Koyu temaya geç');
@@ -186,7 +186,7 @@
   document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', () => { nextMode = b.dataset.next; renderEditor(); search(); $('q').focus(); }));
   $('title').addEventListener('input', e => { trip.title = e.target.value; trip.sample = false; rebuild(); });
   $('name').addEventListener('input', e => { trip.name = e.target.value; trip.sample = false; rebuild(); });
-  $('prof').addEventListener('change', e => { trip.profession = e.target.value; changed(); });
+  $('prof').addEventListener('input', e => { trip.profession = e.target.value; trip.sample = false; rebuild(); });
   $('fps').addEventListener('change', e => { trip.fps = +e.target.value; save(); });
   document.querySelectorAll('[data-units]').forEach(b => b.addEventListener('click', () => { trip.units = b.dataset.units; rebuild(); renderEditor(); }));
   $('themebtn').addEventListener('click', () => { trip.theme = trip.theme === 'dark' ? 'light' : 'dark'; rebuild(); renderEditor(); });

@@ -220,7 +220,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 32px;font-s
     <h2>Pasaport bilgileri</h2>
     <div class="grid2">
       <label class="field"><span>Ad soyad</span><input type="text" id="name" autocomplete="name"></label>
-      <label class="field"><span>Meslek</span><select id="prof"><option value="denizci">Denizci</option><option value="pilot">Pilot</option><option value="kabin">Kabin ekibi</option><option value="gezgin">Gezgin</option></select></label>
+      <label class="field"><span>Meslek</span><input type="text" id="prof" list="profList" maxlength="30" autocomplete="off" placeholder="Örneğin: Kaptan"></label>
+      <datalist id="profList"><option value="Denizci"><option value="Kaptan"><option value="Uzakyol Kaptanı"><option value="Birinci Zabit"><option value="Vardiya Zabiti"><option value="Başmühendis"><option value="Makinist"><option value="Gemici"><option value="Pilot"><option value="Kabin ekibi"><option value="Gezgin"></datalist>
     </div>
     <div class="photo">
       <div id="photoThumb"></div>

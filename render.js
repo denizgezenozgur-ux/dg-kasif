@@ -502,7 +502,7 @@
     else { ctx.fillStyle = '#C3BEB0'; ctx.beginPath(); ctx.arc(x + pw / 2, y + 52 * u, 22 * u, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + pw / 2, y + ph + 6 * u, 44 * u, 48 * u, 0, Math.PI, 0); ctx.fill(); }
     ctx.restore();
     const nm = (S.trip.name || 'Kâşif').trim().split(/\s+/); const sur = nm.length > 1 ? nm.pop() : ''; const giv = nm.join(' ');
-    const prof = PROF[S.trip.profession] || PROF.denizci;
+    const prof = profOf(S.trip.profession);
     const first = S.stops.map(s => s.date).filter(Boolean).sort();
     const rows = [['SOYADI / SURNAME', upTR(sur || '—')], ['ADI / NAME', upTR(giv)], ['MESLEK / PROFESSION', prof.name], ['İLK DAMGA', first[0] ? longDate(first[0]) : '—']];
     let ry = y + 6 * u; const rx = x + pw + 16 * u;
@@ -537,12 +537,19 @@
     ctx.save(); const mw = ctx.measureText(l1).width; const s = Math.min(1, (B.w - p * 2) / mw); ctx.translate(x, B.y + B.h - 38 * u); ctx.scale(s, 1); ctx.fillText(l1, 0, 0); ctx.fillText(l2, 0, 15 * u); ctx.restore();
   }
   const longDate = s => { const p = pd(s); return p ? `${p.d} ${MONTHS[p.m - 1]} ${p.y}` : ''; };
-  const PROF = {
-    denizci: { name: 'Denizci', entries: 'ship', entryLabel: 'Liman girişi', distNm: 'Seyir mili', distKm: 'Seyir (km)' },
-    pilot: { name: 'Pilot', entries: 'plane', entryLabel: 'Uçuş', distNm: 'Uçulan mil', distKm: 'Uçulan km' },
-    kabin: { name: 'Kabin ekibi', entries: 'plane', entryLabel: 'Uçuş', distNm: 'Uçulan mil', distKm: 'Uçulan km' },
-    gezgin: { name: 'Gezgin', entries: 'all', entryLabel: 'Durak', distNm: 'Deniz mili', distKm: 'Kilometre' },
-  };
+  // profession is free text; its labels follow the kind of work it names
+  const OLD_PROF = { denizci: 'Denizci', pilot: 'Pilot', kabin: 'Kabin ekibi', gezgin: 'Gezgin' };
+  const profName = v => OLD_PROF[v] || (v == null ? 'Denizci' : String(v));
+  const fold = s => (s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  function profOf(v) {
+    const name = profName(v).trim(), k = fold(name);
+    const sea = { entries: 'ship', entryLabel: 'Liman girişi', distNm: 'Seyir mili', distKm: 'Seyir (km)' };
+    const air = { entries: 'plane', entryLabel: 'Uçuş', distNm: 'Uçulan mil', distKm: 'Uçulan km' };
+    const any = { entries: 'all', entryLabel: 'Durak', distNm: 'Deniz mili', distKm: 'Kilometre' };
+    const base = /deniz|kaptan|zabit|makin|muhendis|gemi|lostromo|usta|tayfa|kilavuz|marin|sailor|seafar|captain|officer|engineer|bosun|cadet|harbiye|yat/.test(k) ? sea
+      : /pilot|kabin|host|ucus|havaci|flight|cabin|crew|aviat/.test(k) ? air : any;
+    return { name: name || '—', ...base };
+  }
 
   function stampSlots(n, B, u, seed) {
     const R = rng(seed); const cx = [B.x + B.w * 0.28, B.x + B.w * 0.72], cy = [B.y + B.h * 0.33, B.y + B.h * 0.7];
@@ -628,5 +635,5 @@
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
 
-  root.KRender = { THEMES, prepare, drawRoute, preparePassport, drawPassport, countryName, emblem, monthYear, dayMon };
+  root.KRender = { profName, THEMES, prepare, drawRoute, preparePassport, drawPassport, countryName, emblem, monthYear, dayMon };
 })(window);
