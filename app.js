@@ -7,7 +7,7 @@
 
   // ---------- state ----------
   const SAMPLE = {
-    title: "Ege'den Karadeniz'e", name: 'Özgür Denizgezen', profession: 'Denizci', units: 'nm', theme: 'dark', fps: 30,
+    title: "Ege'den Karadeniz'e", name: 'Özgür Denizgezen', profession: 'Denizci', units: 'nm', theme: 'dark', fps: 30, style: 'sade',
     stops: [
       { name: 'İstanbul', a2: 'TR', lon: 28.981, lat: 41.025, code: 'TRIST', kind: 'p', date: '2026-03-03' },
       { name: 'Pire', a2: 'GR', lon: 23.627, lat: 37.942, code: 'GRPIR', kind: 'p', date: '2026-03-06' },
@@ -42,7 +42,7 @@
     if (!Array.isArray(list)) return;
     for (const L of list) if (L && typeof L.k === 'string' && Array.isArray(L.path) && L.path.length > 1 && L.path.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) && isFinite(L.nm)) legCache.set(L.k, { mode: L.mode === 'plane' ? 'plane' : 'ship', nm: +L.nm, path: L.path.map(p => [+p[0], +p[1]]) });
   }
-  const tripData = () => ({ title: trip.title, name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps, stops: trip.stops, modes: trip.modes });
+  const tripData = () => ({ title: trip.title, name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps, style: trip.style, stops: trip.stops, modes: trip.modes });
   const save = () => {
     try { localStorage.setItem('kasif.v1', JSON.stringify(trip)); localStorage.setItem('kasif.legs', JSON.stringify(currentLegs())); } catch (e) { }
   };
@@ -92,7 +92,7 @@
       } catch (e) { assets.lite = null; }
       await fontsP;
       $('loading').hidden = true;
-      rebuild(); renderEditor(); requestAnimationFrame(loop);
+      rebuild(); renderEditor(); syncStyle(); requestAnimationFrame(loop);
     } catch (e) {
       $('loadmsg').textContent = 'Veriler yüklenemedi. Sayfayı yenileyip tekrar deneyin.'; console.error(e);
     }
@@ -133,12 +133,50 @@
     const T = { ...trip, stops: trip.stops, legs };
     scene = KRender.prepare(T, assets); scene.photo = photoImg;
     pscene = KRender.preparePassport(scene);
+    satScene();
     t = Math.min(t, dur());
     updateTime(); save(); dirty = true;
     $('calc').textContent = pendingLegs.size ? 'Gemi rotası hesaplanıyor…' : '';
     try { window.claude?.hot?.snapshot?.(() => ({ trip })); } catch (e) { }
   }
-  const dur = () => film === 'route' ? (scene ? scene.dur : 0) : (pscene ? pscene.dur : 0);
+  const dur = () => film === 'route' ? (satOn() ? sat.dur : scene ? scene.dur : 0) : (pscene ? pscene.dur : 0);
+
+  // ---------- satellite style (phone app only: the map tiles come from NASA over the internet) ----------
+  let sat = null, satLoading = null;
+  const satWanted = () => film === 'route' && trip.style === 'uydu' && !!window.KASIF_LOCAL;
+  const satOn = () => satWanted() && sat && sat.S && sat.tl;
+  const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src)); document.head.appendChild(s); });
+  function loadSatLibs() {
+    if (!satLoading) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'lib/maplibre-gl.css'; document.head.appendChild(l);
+      satLoading = loadScript('lib/maplibre-gl.js').then(() => loadScript('lib/three.min.js')).then(() => loadScript('sat.js'));
+      satLoading.catch(() => { satLoading = null; });
+    }
+    return satLoading;
+  }
+  async function ensureSat() {
+    if (sat) { await sat.ready; return sat; }
+    await loadSatLibs();
+    const box = $('satmap'); box.hidden = false;
+    const s = new KSat.SatFilm(box, { pixelRatio: Math.min(1.5, window.devicePixelRatio || 1) });
+    sat = s;
+    try { await s.ready; } catch (e) { sat = null; s.destroy(); throw e; }
+    satScene(); return sat;
+  }
+  function satScene() { if (sat && sat.scene && scene) { sat.setScene(scene, assets); dirty = true; } }
+  function syncStyle() {
+    const on = satWanted(); $('satmap').hidden = !on;
+    document.querySelectorAll('[data-style]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.style === (trip.style || 'sade'))));
+    $('styleRow').hidden = film !== 'route';
+    if (!window.KASIF_LOCAL) { $('styleNote').textContent = 'Uydu stili telefon uygulamasında çalışır: denizgezenozgur-ux.github.io/dg-kasif'; }
+    else $('styleNote').textContent = on ? 'NASA uydu görüntüsü internetten yüklenir.' : '';
+    if (on) {
+      $('styleNote').textContent = 'Uydu haritası hazırlanıyor…';
+      ensureSat().then(() => { $('styleNote').textContent = 'NASA uydu görüntüsü internetten yüklenir.'; t = Math.min(t, dur()); dirty = true; updateTime(); })
+        .catch(() => { $('styleNote').textContent = 'Uydu haritası yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.'; trip.style = 'sade'; syncStyle(); dirty = true; });
+    }
+    dirty = true; updateTime();
+  }
 
   // ---------- preview ----------
   const cv = $('stage'), ctx = cv.getContext('2d');
@@ -155,6 +193,7 @@
   function frame(c, W, H, tt, preview) {
     if (!scene) return;
     scene.preview = !!preview;
+    if (film === 'route' && satOn() && c === ctx) { sat.apply(tt); c.clearRect(0, 0, W, H); sat.overlay(c, W, H, tt); return; }
     if (film === 'route') KRender.drawRoute(c, W, H, tt, scene); else KRender.drawPassport(c, W, H, tt, scene, pscene);
   }
   let drawnAt = -1;
@@ -167,7 +206,7 @@
     if (!exporting && (playing || dirty)) { dirty = false; sizeCanvas(); if (scene) frame(ctx, cv.width, cv.height, Math.min(t, dur()), true); else drawEmpty(); updateTime(); }
   }
   let dirty = true;
-  addEventListener('resize', () => { dirty = true; });
+  addEventListener('resize', () => { dirty = true; if (sat) sat.resize(); });
   function updateTime() {
     const d = dur(); $('scrub').max = String(d); $('scrub').value = String(Math.min(t, d));
     const f = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -274,7 +313,7 @@
       const stops = T.stops.map(s => ({ name: String(s.name).slice(0, 80), a2: typeof s.a2 === 'string' ? s.a2.slice(0, 5) : '', lon: +s.lon, lat: +s.lat, code: typeof s.code === 'string' ? s.code.slice(0, 12) : '', kind: ['p', 'a', 'c'].includes(s.kind) ? s.kind : 'p', date: /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : '' }));
       const modes = stops.slice(1).map((_, i) => (Array.isArray(T.modes) && T.modes[i] === 'plane') ? 'plane' : 'ship');
       seedLegs(doc.legs);
-      trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, stops, modes, sample: false };
+      trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, style: T.style === 'uydu' ? 'uydu' : 'sade', stops, modes, sample: false };
       editIdx = -1; insIdx = -1; t = 0; playing = true; $('result').hidden = true; rebuild(); renderEditor();
       $('fileMsg').textContent = `"${trip.title || f.name}" açıldı · ${stops.length} durak.`;
     } catch (er) { $('fileMsg').textContent = 'Bu dosya bir Kâşif rota dosyası değil ya da bozuk.'; }
@@ -391,9 +430,13 @@
   $('results').addEventListener('mousedown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); pick(results[+li.dataset.i]); } });
 
   // ---------- player ----------
+  document.querySelectorAll('[data-style]').forEach(b => b.addEventListener('click', () => {
+    if (b.dataset.style === 'uydu' && !window.KASIF_LOCAL) { $('styleNote').textContent = 'Uydu stili telefon uygulamasında çalışır: denizgezenozgur-ux.github.io/dg-kasif'; return; }
+    trip.style = b.dataset.style; save(); t = 0; playing = true; $('result').hidden = true; syncStyle();
+  }));
   $('play').addEventListener('click', () => { playing = !playing; if (playing && t >= dur()) t = 0; dirty = true; updateTime(); });
   $('scrub').addEventListener('input', e => { t = +e.target.value; playing = false; dirty = true; updateTime(); });
-  document.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => { film = b.dataset.film; document.querySelectorAll('[data-film]').forEach(x => x.setAttribute('aria-selected', String(x === b))); t = 0; playing = true; dirty = true; $('result').hidden = true; updateTime(); }));
+  document.querySelectorAll('[data-film]').forEach(b => b.addEventListener('click', () => { film = b.dataset.film; document.querySelectorAll('[data-film]').forEach(x => x.setAttribute('aria-selected', String(x === b))); t = 0; playing = true; dirty = true; $('result').hidden = true; syncStyle(); updateTime(); }));
 
   // ---------- export ----------
   let exporting = false, cancel = false, lastBlob = null, lastName = '';
@@ -414,8 +457,20 @@
     const W = 1080, H = 1920, fps = trip.fps || 30; let D = dur(), N = 0;
     const off = document.createElement('canvas'); off.width = W; off.height = H; const oc = off.getContext('2d');
     $('result').hidden = true; $('progress').hidden = false; setProg(0, pendingLegs.size ? 'Gemi rotası hesaplanıyor…' : 'Hazırlanıyor…');
-    await legsReady(); rebuild(); D = dur(); N = Math.ceil(D * fps) + Math.round(fps * 0.4);
+    await legsReady(); rebuild();
     await flagsReady();
+    // satellite export renders its own full-size map off screen and waits for every frame's tiles
+    let xs = null, xbox = null;
+    if (satWanted()) {
+      setProg(0, 'Uydu haritası hazırlanıyor…');
+      try {
+        await loadSatLibs();
+        xbox = document.createElement('div'); xbox.style.cssText = `position:fixed;left:-${W + 100}px;top:0;width:${W}px;height:${H}px;pointer-events:none`; document.body.appendChild(xbox);
+        xs = new KSat.SatFilm(xbox, { pixelRatio: 1, exportMode: true }); await xs.ready; xs.setScene(scene, assets);
+      } catch (e) { if (xbox) xbox.remove(); xs = null; $('progMsg').textContent = 'Uydu haritası yüklenemedi; internet bağlantınızı kontrol edin.'; await new Promise(r => setTimeout(r, 2500)); $('progress').hidden = true; exporting = false; return; }
+    }
+    D = xs ? xs.dur : dur(); N = Math.ceil(D * fps) + Math.round(fps * 0.4);
+    const draw = async tt => { if (!xs) { frame(oc, W, H, tt); return; } xs.apply(tt); await xs.settle(); oc.clearRect(0, 0, W, H); oc.drawImage(xs.map.getCanvas(), 0, 0, W, H); xs.overlay(oc, W, H, tt); };
     scene.pxBoost = 1;
     try {
       const cfg = await pickCodec(W, H, fps);
@@ -427,7 +482,7 @@
         enc.configure(cfg);
         for (let i = 0; i < N; i++) {
           if (cancel || err) break;
-          frame(oc, W, H, Math.min(i / fps, D));
+          await draw(Math.min(i / fps, D));
           const vf = new VideoFrame(off, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
           enc.encode(vf, { keyFrame: i % (fps * 2) === 0 }); vf.close();
           while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
@@ -438,6 +493,8 @@
         setProg(0.99, 'Son dokunuşlar…');
         await enc.flush(); enc.close(); muxer.finalize();
         blob = new Blob([muxer.target.buffer], { type: 'video/mp4' }); ext = 'mp4';
+      } else if (xs) {
+        throw new Error('Uydu videosu için tarayıcınız video kodlamayı desteklemiyor; Chrome ile deneyin.');
       } else {
         // fallback: real-time recording (WebM)
         const stream = off.captureStream(fps); const mime = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
@@ -459,6 +516,7 @@
     } catch (e) {
       if (e.message !== 'cancel') { $('progMsg').textContent = 'Video oluşturulamadı. Tarayıcınız video kodlamayı desteklemiyor olabilir; Chrome, Edge veya Safari ile deneyin.'; console.error(e); await new Promise(r => setTimeout(r, 2500)); }
     }
+    if (xs) { xs.destroy(); xbox.remove(); }
     $('progress').hidden = true; exporting = false;
   }
   function setProg(p, msg) { $('bar').style.width = (p * 100).toFixed(1) + '%'; $('progMsg').textContent = msg; }
