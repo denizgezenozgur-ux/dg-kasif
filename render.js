@@ -399,7 +399,7 @@
       tl.push({ k: 'page', i, t0, t1: t, stampT: pg.map((_, j) => t0 + 0.25 + j * 0.55) });
     });
     tl.push({ k: 'close', t0: t, t1: (t += 0.8) });
-    tl.push({ k: 'final', t0: t, t1: (t += 3.0) });
+    tl.push({ k: 'final', t0: t, t1: (t += 4.6) });
     return { stamps, pages, tl, dur: t, cache: new Map() };
   }
   let DN = null;
@@ -616,7 +616,7 @@
     else if (sg.k === 'close' || sg.k === 'final') {
       const a = sg.k === 'close' ? 1 - ease(q) : 0;
       if (a > 0) { ctx.globalAlpha = a; paperShadow(ctx, B, u); const last = P.pages.length ? P.pages.length - 1 : -1; if (last >= 0) drawStampPage(ctx, B, u, S, P, last, t, null, px); else drawIdPage(ctx, B, u, S, P, 0, 99); ctx.globalAlpha = 1; }
-      if (sg.k === 'final') finalCard(ctx, W, H, u, S, P, easeOut(q * 3));
+      if (sg.k === 'final') finalCard(ctx, W, H, u, S, P, t - sg.t0);
     }
     ctx.restore();
   }
@@ -632,15 +632,48 @@
     ctx.save(); const gw = B.w * Math.abs(sx) * 0.5 + 10 * u; const g = ctx.createLinearGradient(B.x + B.w * Math.max(0, sx), 0, B.x + B.w * Math.max(0, sx) + gw, 0); g.addColorStop(0, `rgba(0,0,0,${0.25 * Math.sin(q * Math.PI)})`); g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.rect(B.x, B.y, B.w, B.h); ctx.clip(); ctx.fillRect(B.x, B.y, B.w, B.h); ctx.restore();
   }
-  function finalCard(ctx, W, H, u, S, P, a) {
+  // closing card: countries out of the world's 197, one stamp per country, share of the world, every flag
+  function finalCard(ctx, W, H, u, S, P, el) {
+    const WORLD = 197, n = S.visits.length, a = easeOut(el / 0.5);
+    const k = easeOut((el - 0.3) / 1.4); // counters and bar fill
     ctx.globalAlpha = a; ctx.textAlign = 'center';
-    emblem(ctx, W / 2, H * 0.36, 170 * u, PP.brass);
-    ctx.fillStyle = '#EEF3F4'; ctx.font = font(700, 44 * u, F.disp); ctx.fillText(`${S.visits.length} ülke · ${P.stamps.length} damga`, W / 2, H * 0.36 + 150 * u);
-    ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 15 * u, F.body); ctx.fillText(yearsOf(S) + (S.trip.name ? ' · ' + S.trip.name : ''), W / 2, H * 0.36 + 180 * u);
-    const fw = 26 * u, n = Math.min(S.visits.length, 10); let x = W / 2 - (n * (fw + 8 * u) - 8 * u) / 2;
-    S.visits.slice(0, n).forEach(v => { flag(ctx, S, v.a2, x, H * 0.36 + 204 * u, fw); x += fw + 8 * u; });
-    ctx.fillStyle = PP.brass; ctx.font = font(700, 20 * u, F.disp); ctx.fillText(spacedWide('KÂŞİF PASAPORTU'), W / 2, H - 70 * u);
-    ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 12 * u, F.body); ctx.fillText('Dünyada izini bırak · by DG', W / 2, H - 50 * u);
+    emblem(ctx, W / 2, 118 * u, 104 * u, PP.brass);
+    // visited / world
+    const nv = Math.round(n * k);
+    ctx.font = font(700, 64 * u, F.disp); const big = String(nv), w1 = ctx.measureText(big).width;
+    ctx.font = font(600, 30 * u, F.disp); const rest = ` / ${WORLD}`, w2 = ctx.measureText(rest).width;
+    const x0 = W / 2 - (w1 + w2) / 2;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#EEF3F4'; ctx.font = font(700, 64 * u, F.disp); ctx.fillText(big, x0, 262 * u);
+    ctx.fillStyle = '#8FA0A4'; ctx.font = font(600, 30 * u, F.disp); ctx.fillText(rest, x0 + w1, 262 * u);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 13 * u, F.body); ctx.fillText('ülke ziyaret edildi', W / 2, 284 * u);
+    // stamps and share of the world
+    const pct = n / WORLD * 100;
+    const pctTxt = '%' + (pct * k).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const cw = (W - 64 * u) / 2, cy = 334 * u;
+    ctx.fillStyle = '#EEF3F4'; ctx.font = font(700, 34 * u, F.disp); ctx.fillText(String(Math.round(P.stamps.length * k)), 32 * u + cw / 2, cy);
+    ctx.fillStyle = PP.brass; ctx.fillText(pctTxt, 32 * u + cw * 1.5, cy);
+    ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 12 * u, F.body); ctx.fillText('damga', 32 * u + cw / 2, cy + 18 * u); ctx.fillText('dünyanın tamamlandı', 32 * u + cw * 1.5, cy + 18 * u);
+    // progress bar
+    const bx = 32 * u, bw = W - 64 * u, by = cy + 36 * u, bh = 8 * u;
+    rr(ctx, bx, by, bw, bh, bh / 2); ctx.fillStyle = 'rgba(238,243,244,0.14)'; ctx.fill();
+    const fwid = Math.max(bh, bw * Math.min(1, pct / 100) * k); rr(ctx, bx, by, fwid, bh, bh / 2); ctx.fillStyle = PP.brass; ctx.fill();
+    // every flag, sized so that all of them fit
+    const top = by + bh + 26 * u, bottom = H - 92 * u, areaW = W - 48 * u, areaH = bottom - top;
+    let fw = 46 * u, gap = 6 * u, cols = 1, rows = 1;
+    for (; fw > 8 * u; fw -= 1 * u) { gap = Math.max(3 * u, fw * 0.2); cols = Math.max(1, Math.floor((areaW + gap) / (fw + gap))); rows = Math.ceil(n / cols); if (rows * (fw * 2 / 3 + gap) - gap <= areaH) break; }
+    const fh = fw * 2 / 3, rowsUsed = Math.ceil(n / cols);
+    let y = top + Math.max(0, (areaH - (rowsUsed * (fh + gap) - gap)) / 2);
+    S.visits.forEach((v, i) => {
+      const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
+      const rowW = inRow * (fw + gap) - gap, x = W / 2 - rowW / 2 + c * (fw + gap);
+      const pop = easeOut((el - 0.6 - i * Math.min(0.06, 1.6 / Math.max(1, n))) / 0.3); if (pop <= 0) return;
+      ctx.save(); ctx.globalAlpha = a * pop; ctx.translate(x + fw / 2, y + r * (fh + gap) + fh / 2); ctx.scale(0.7 + 0.3 * pop, 0.7 + 0.3 * pop);
+      flag(ctx, S, v.a2, -fw / 2, -fh / 2, fw); ctx.restore();
+    });
+    ctx.globalAlpha = a; ctx.textAlign = 'center';
+    ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 12 * u, F.body); ctx.fillText(yearsOf(S) + (S.trip.name ? ' · ' + S.trip.name : ''), W / 2, H - 70 * u);
+    ctx.fillStyle = PP.brass; ctx.font = font(700, 18 * u, F.disp); ctx.fillText(spacedWide('KÂŞİF PASAPORTU'), W / 2, H - 44 * u);
+    ctx.fillStyle = '#8FA0A4'; ctx.font = font(400, 11 * u, F.body); ctx.fillText('Dünyada izini bırak · by DG', W / 2, H - 27 * u);
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
 
