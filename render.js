@@ -513,8 +513,9 @@
     ctx.strokeStyle = PP.rule; ctx.lineWidth = 1 * u; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(B.x + B.w - p, y); ctx.stroke();
     // counters animate in
     const k = easeOut((t - t0 - 0.3) / 1.2);
-    const U = unitOf(S); const total = S.legs.reduce((a, l) => a + l.nm, 0) * U.k;
-    const nEntry = prof.entries === 'ship' ? S.legs.filter(l => l.mode === 'ship').length : prof.entries === 'plane' ? S.legs.filter(l => l.mode === 'plane').length : S.stops.length;
+    const U = unitOf(S); const ps = passportStats(S);
+    const total = (S.trip.distManualNm != null ? S.trip.distManualNm : ps.nm) * U.k; // typed values win over the route's own
+    const nEntry = S.trip.entryManual != null ? S.trip.entryManual : ps.entries;
     const cw = (B.w - p * 2) / 3;
     const stats = [[Math.round(S.visits.length * k), ' / 197', 'Ülke'], [Math.round(nEntry * k), '', prof.entryLabel], [fmtN(total * k), '', U.k === 1 ? prof.distNm : prof.distKm]];
     stats.forEach(([v, suf, l], i) => { const sx = x + cw * i; ctx.fillStyle = PP.cover; ctx.font = font(700, 30 * u, F.disp); ctx.fillText(String(v), sx, y + 40 * u); if (suf) { const w = ctx.measureText(String(v)).width; ctx.fillStyle = PP.mute; ctx.font = font(700, 15 * u, F.disp); ctx.fillText(suf, sx + w, y + 40 * u); } ctx.fillStyle = PP.mute; ctx.font = font(400, 10 * u, F.body); ctx.fillText(fitText(ctx, l, cw - 6 * u), sx, y + 55 * u); });
@@ -543,6 +544,12 @@
   const OLD_PROF = { denizci: 'Denizci', pilot: 'Pilot', kabin: 'Kabin ekibi', gezgin: 'Gezgin' };
   const profName = v => OLD_PROF[v] || (v == null ? 'Denizci' : String(v));
   const fold = s => (s || '').toLocaleLowerCase('tr-TR').replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  // the passport's own counts, worked out from the route
+  function passportStats(S) {
+    const prof = profOf(S.trip.profession);
+    const entries = prof.entries === 'ship' ? S.legs.filter(l => l.mode === 'ship').length : prof.entries === 'plane' ? S.legs.filter(l => l.mode === 'plane').length : S.stops.length;
+    return { entries, nm: S.legs.reduce((a, l) => a + l.nm, 0), entryLabel: prof.entryLabel, distNm: prof.distNm, distKm: prof.distKm };
+  }
   function profOf(v) {
     const name = profName(v).trim(), k = fold(name);
     const sea = { entries: 'ship', entryLabel: 'Liman girişi', distNm: 'Seyir mili', distKm: 'Seyir (km)' };
@@ -637,5 +644,5 @@
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
 
-  root.KRender = { profName, THEMES, prepare, drawRoute, preparePassport, drawPassport, countryName, emblem, monthYear, dayMon };
+  root.KRender = { profName, passportStats, THEMES, prepare, drawRoute, preparePassport, drawPassport, countryName, emblem, monthYear, dayMon };
 })(window);

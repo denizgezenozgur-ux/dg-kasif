@@ -42,7 +42,7 @@
     if (!Array.isArray(list)) return;
     for (const L of list) if (L && typeof L.k === 'string' && Array.isArray(L.path) && L.path.length > 1 && L.path.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) && isFinite(L.nm)) legCache.set(L.k, { mode: L.mode === 'plane' ? 'plane' : 'ship', nm: +L.nm, path: L.path.map(p => [+p[0], +p[1]]) });
   }
-  const tripData = () => ({ title: trip.title, name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps, style: trip.style, stops: trip.stops, modes: trip.modes });
+  const tripData = () => ({ title: trip.title, name: trip.name, profession: trip.profession, units: trip.units, theme: trip.theme, fps: trip.fps, style: trip.style, entryManual: trip.entryManual ?? null, distManualNm: trip.distManualNm ?? null, stops: trip.stops, modes: trip.modes });
   const save = () => {
     try { localStorage.setItem('kasif.v1', JSON.stringify(trip)); localStorage.setItem('kasif.legs', JSON.stringify(currentLegs())); } catch (e) { }
   };
@@ -220,6 +220,7 @@
   const unitK = () => trip.units === 'km' ? KCore.NM_KM : 1;
   function renderEditor() {
     $('title').value = trip.title || ''; $('name').value = trip.name || ''; $('prof').value = KRender.profName(trip.profession);
+    manualFields();
     $('fps').value = String(trip.fps || 30);
     document.querySelectorAll('[data-units]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.units === trip.units)));
     $('themebtn').setAttribute('aria-label', trip.theme === 'dark' ? 'Aydınlık temaya geç' : 'Koyu temaya geç');
@@ -281,7 +282,22 @@
   document.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', () => { nextMode = b.dataset.next; renderEditor(); search(); $('q').focus(); }));
   $('title').addEventListener('input', e => { trip.title = e.target.value; trip.sample = false; rebuild(); });
   $('name').addEventListener('input', e => { trip.name = e.target.value; trip.sample = false; rebuild(); });
-  $('prof').addEventListener('input', e => { trip.profession = e.target.value; trip.sample = false; rebuild(); });
+  $('prof').addEventListener('input', e => { trip.profession = e.target.value; trip.sample = false; rebuild(); manualFields(true); });
+  // typed passport counts: empty means automatic. Turkish style numbers: 2.310 or 2310, decimals with a comma
+  const parseNum = s => { s = (s || '').trim().replace(/\s/g, ''); if (!s) return null; s = s.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); const v = Number(s); return Number.isFinite(v) && v >= 0 ? v : NaN; };
+  function manualFields(labelsOnly) {
+    const ps = scene ? KRender.passportStats(scene) : { entries: 0, nm: 0, entryLabel: 'Liman girişi', distNm: 'Seyir mili', distKm: 'Seyir (km)' };
+    const k = trip.units === 'km' ? KCore.NM_KM : 1;
+    $('entryLbl').textContent = ps.entryLabel; $('distLbl').textContent = trip.units === 'km' ? ps.distKm : `${ps.distNm} (nm)`;
+    $('entryManual').placeholder = `Otomatik: ${ps.entries}`;
+    $('distManual').placeholder = `Otomatik: ${Math.round(ps.nm * k).toLocaleString('tr-TR')}`;
+    if (labelsOnly) return;
+    if (document.activeElement !== $('entryManual')) $('entryManual').value = trip.entryManual != null ? String(trip.entryManual) : '';
+    if (document.activeElement !== $('distManual')) $('distManual').value = trip.distManualNm != null ? Math.round(trip.distManualNm * k).toLocaleString('tr-TR') : '';
+  }
+  $('entryManual').addEventListener('input', e => { const v = parseNum(e.target.value); if (Number.isNaN(v)) return; trip.entryManual = v == null ? null : Math.round(v); trip.sample = false; rebuild(); });
+  $('distManual').addEventListener('input', e => { const v = parseNum(e.target.value); if (Number.isNaN(v)) return; trip.distManualNm = v == null ? null : v / (trip.units === 'km' ? KCore.NM_KM : 1); trip.sample = false; rebuild(); });
+  for (const id of ['entryManual', 'distManual']) $(id).addEventListener('blur', () => manualFields());
   $('fps').addEventListener('change', e => { trip.fps = +e.target.value; save(); });
   document.querySelectorAll('[data-units]').forEach(b => b.addEventListener('click', () => { trip.units = b.dataset.units; rebuild(); renderEditor(); }));
   $('themebtn').addEventListener('click', () => { trip.theme = trip.theme === 'dark' ? 'light' : 'dark'; rebuild(); renderEditor(); });
@@ -313,7 +329,7 @@
       const stops = T.stops.map(s => ({ name: String(s.name).slice(0, 80), a2: typeof s.a2 === 'string' ? s.a2.slice(0, 5) : '', lon: +s.lon, lat: +s.lat, code: typeof s.code === 'string' ? s.code.slice(0, 12) : '', kind: ['p', 'a', 'c'].includes(s.kind) ? s.kind : 'p', date: /^\d{4}-\d{2}-\d{2}$/.test(s.date || '') ? s.date : '' }));
       const modes = stops.slice(1).map((_, i) => (Array.isArray(T.modes) && T.modes[i] === 'plane') ? 'plane' : 'ship');
       seedLegs(doc.legs);
-      trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, style: T.style === 'uydu' ? 'uydu' : 'sade', stops, modes, sample: false };
+      trip = { ...trip, title: typeof T.title === 'string' ? T.title.slice(0, 80) : '', name: typeof T.name === 'string' ? T.name.slice(0, 60) : trip.name, profession: typeof T.profession === 'string' ? T.profession.slice(0, 30) : trip.profession, units: T.units === 'km' ? 'km' : 'nm', theme: T.theme === 'light' ? 'light' : 'dark', fps: T.fps === 60 ? 60 : 30, style: T.style === 'uydu' ? 'uydu' : 'sade', entryManual: Number.isFinite(T.entryManual) && T.entryManual >= 0 ? Math.round(T.entryManual) : null, distManualNm: Number.isFinite(T.distManualNm) && T.distManualNm >= 0 ? T.distManualNm : null, stops, modes, sample: false };
       editIdx = -1; insIdx = -1; t = 0; playing = true; $('result').hidden = true; rebuild(); renderEditor();
       $('fileMsg').textContent = `"${trip.title || f.name}" açıldı · ${stops.length} durak.`;
     } catch (er) { $('fileMsg').textContent = 'Bu dosya bir Kâşif rota dosyası değil ya da bozuk.'; }
